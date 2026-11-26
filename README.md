@@ -12,6 +12,8 @@ El caso probado es un **Samsung QN75QN70FAGCZB, Tizen 9, firmware T-PTMFUABC-009
 
 Con el mando, elegí una entrada y pulsá **OK** para cambiar de fuente, o bajá a las apps para abrir una. Mantené **OK** sobre una app para moverla, cambiarle el nombre u ocultarla. La lupa abre la búsqueda de la tienda; la casa permite volver al Inicio Samsung.
 
+La selección combina un borde blanco de 5 px con un filete azul oscuro de 3 px y un aumento suave de 180 ms: 3,5 % en HDMI y 12 % en apps y botones. Incluye tarjetas de Google TV Streamer, PS5, Switch 2, PC, TV y HDMI genérico; las variantes actuales de PC, TV y Switch 2 son PNG de 1536 × 1024. Ver [selección y movimiento](docs/selection-feedback.md) para las pruebas y sus límites.
+
 El launcher obtiene las apps y las entradas del equipo, conserva la escena al regresar y actualiza el catálogo en segundo plano. Ocultar una app solo cambia esta interfaz. Los ajustes nativos, la instalación desde la tienda y la reproducción siguen a cargo de Samsung.
 
 ## Por dónde empezar
@@ -48,6 +50,12 @@ Las herramientas Python usan la biblioteca estándar. La compilación necesita P
 git clone https://github.com/ErickRRB/tizen-tv-home.git
 cd tizen-tv-home
 python -m unittest discover -s tests -v
+```
+
+También podés probar la selección con .NET 8, sin referencias de Samsung:
+
+```powershell
+dotnet run --project tests/selection-feedback/Tests.csproj -p:NuGetAudit=false
 ```
 
 Los tests anteriores funcionan sin TV ni DLL de Samsung. Las pruebas de restauración necesitan un shell POSIX; en Windows usan Git Bash y se omiten si no está disponible. GitHub Actions ejecuta la suite en Linux. Para compilar e instalar, seguí la [guía de instalación](docs/installation.md); activar Developer Mode por sí solo no concede el acceso necesario para sustituir una app de sistema.

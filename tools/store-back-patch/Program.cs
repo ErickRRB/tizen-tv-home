@@ -25,7 +25,9 @@ if(hideString==0)throw new InvalidOperationException("No existing string token."
 var routeRefs=target.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().ToList();
 var getRouter=routeRefs.First(m=>m.Name=="GetInstance");var countRouter=routeRefs.First(m=>m.Name=="GetListCount");var backRouter=routeRefs.First(m=>m.Name=="Back");
 var searchField=types.Single(t=>t.Name=="SearchAllView").Fields.Single(f=>f.Name=="commonSearch");var hideSearch=refs.First(m=>m.DeclaringType.Name=="CommonSearch"&&m.Name=="HideSearch"&&m.Parameters.Count==0);if(hideSearch.ReturnType.FullName!="System.Void")throw new InvalidOperationException("Unexpected return type");
+var getState=types.Single(t=>t.Name=="AppController").Methods.Single(m=>m.Name=="GetAppState"&&m.Parameters.Count==0);
 var code=new List<byte>();void Token(byte opcode,uint token){code.Add(opcode);code.AddRange(BitConverter.GetBytes(token));}
+Token(0x28,getState.MetadataToken.ToUInt32());code.AddRange(new byte[]{0x2c,9});Token(0x28,getState.MetadataToken.ToUInt32());code.AddRange(new byte[]{0x19,0x2e,1,0x2a});
 Token(0x28,getRouter.MetadataToken.ToUInt32());Token(0x6f,countRouter.MetadataToken.ToUInt32());code.Add(0x17);code.Add(0x33);int backBranch=code.Count;code.Add(0);
 Token(0x7e,searchField.MetadataToken.ToUInt32());Token(0x6f,hideSearch.MetadataToken.ToUInt32());
 Token(0x72,hideString);code.Add(0x14);Token(0x28,trigger.MetadataToken.ToUInt32());

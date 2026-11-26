@@ -1,8 +1,14 @@
 # Verificación y límites
 
-La versión de dispositivo V27 se verificó en QN75QN70FAGCZB, Tizen 9, firmware 1301.0, ARMv7 y .NET 6. Esta distribución conserva esa implementación con recursos de ejemplo: fondo SVG cuando no hay foto, icono instalado cuando falta arte opcional y selección de fila cuando no hay entradas. El recurso de foto se llama `background.jpg` y el estado de diagnóstico identifica esta distribución como `quiet-home-v27-public`.
+La versión actual se identifica como `quiet-home-focus-v2` y fue compilada e instalada en el QN75QN70FAGCZB, Tizen 9, ARMv7 y .NET 6. El código y las ilustraciones actualizados se comprobaron en noviembre de 2026. El fondo genérico sigue disponible cuando no hay una foto local; se conserva compatibilidad con el nombre de fondo de instalaciones anteriores. Las fotos, catálogos reales y capturas personales quedan fuera del repositorio.
 
-## Evidencia del caso de estudio
+## Revisión de selección e imágenes
+
+Antes de instalar se ejecutaron las pruebas de interrupción y navegación rápida sobre SelectionFeedback, además de revisar 24 instantes por transición en composiciones de 1080p y 4K. En el TV se tomaron ocho secuencias de unas 34 muestras de propiedades nativas: escala monótona, objetivo alcanzado y rectángulos de layout estables. El dueño confirmó con el mando que el resultado se veía y se sentía mejor. La actualización posterior de la imagen de Switch 2 conservó ese código de movimiento y se verificó mediante una captura nativa; no hay una segunda confirmación física específica de esa imagen.
+
+Las nuevas variantes de PC, TV y Switch 2 son de 1536 × 1024 y usan una perspectiva más frontal para reducir los bordes diagonales finos. La escena continúa a 1920 × 1080. Las muestras de propiedades, observadas aproximadamente cada 16 ms, no equivalen a medir FPS presentados ni a demostrar una interfaz nativa de 4K/120 Hz. Se retiraron el marcador de revisión y las trazas temporales; el muestreo es optativo y no se inicia en una instalación normal.
+
+## Evidencia anterior del caso de estudio
 
 | Función | Resultado registrado |
 |---|---|
@@ -25,6 +31,6 @@ El launcher y HomeProbe pueden compilarse localmente contra referencias compatib
 
 La instalación completa del repositorio en un segundo TV de fábrica no se ensayó. Tampoco se midieron FPS ni un tiempo fiable hasta contenido reproducible de las apps. Una medición de ajustes por SDB agotó el tiempo de espera y fue descartada.
 
-La última ronda física no cubrió voz con botón del mando, reproducción HDMI, conexión de un HDMI nuevo ni varios ciclos prolongados de standby. Hay que verificar esas funciones en cada equipo. El selector de arranque permaneció en TV; el autoarranque temprano del proceso Home se observó en este firmware y no acredita ese comportamiento en otros.
+Tras corregir el retorno de la tienda se confirmaron imagen y sonido en HDMI. No hay una comprobación nueva de reproducción HDMI posterior al cambio visual de noviembre; tampoco se verificaron voz con botón del mando, conexión de un HDMI nuevo ni varios ciclos prolongados de standby en esa ronda. Hay que verificar esas funciones en cada equipo. El selector de arranque permaneció en TV; el autoarranque temprano del proceso Home se observó en este firmware y no acredita ese comportamiento en otros.
 
-La publicación con fondo y ejemplos genéricos se verifica localmente. Sus cambios de distribución no se presentan como una nueva prueba física ni amplían el soporte a otros modelos. Usá [la guía de adaptación](adapting-other-tvs.md) para registrar evidencia propia.
+Las pruebas de este equipo no amplían el soporte a otros modelos. El flujo de instalación completa en un segundo TV de fábrica sigue sin ensayarse. Usá [la guía de adaptación](adapting-other-tvs.md) para registrar evidencia propia.

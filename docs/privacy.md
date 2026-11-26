@@ -2,7 +2,7 @@
 
 Antes del launcher se revisaron varios componentes publicitarios y de analítica. En el TV del caso se modificaron siete registros revisados, y tres servicios seguían inactivos después de un reinicio completo. El usuario comprobó sus apps, mando y sonido tras ese primer grupo. Es una observación de ese equipo, no una lista que deba aplicarse igual en otros televisores.
 
-La precarga de cuatro componentes Daily+/Arte se redujo, pero procesos de Arte volvieron a aparecer. No se atribuye a ese cambio una mejora general de rendimiento. El consentimiento Viewing seguía en true y otros componentes de reconocimiento/análisis permanecían disponibles; no se auditó todo el tráfico cifrado ni se promete eliminar toda analítica.
+La precarga de cuatro componentes Daily+/Arte se redujo, pero procesos de Arte volvieron a aparecer. No se atribuye a ese cambio una mejora general de rendimiento. El consentimiento Viewing estaba inicialmente en true. En una revisión posterior el dueño desmarcó «Acepto» y confirmó desde la interfaz oficial: se verificó Viewing=0 en la base protegida, resultado 0 en el getter nativo y false en la caché. Los consentimientos obligatorios se conservaron. No se hizo un reinicio específico después de ese cambio ni se auditó todo el tráfico cifrado; no se promete eliminar toda analítica o mejorar la velocidad por desactivar ese consentimiento. La publicación del código no vuelve a medir ese estado en el TV.
 
 El launcher oculta componentes elegidos de su propia lista. Eso no los desinstala ni garantiza que no se ejecuten en segundo plano. El Inicio de Samsung sigue disponible desde la casa superior y puede mostrar sus contenidos nativos.
 

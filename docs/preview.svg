@@ -10,7 +10,7 @@
 <text x="1656" y="84" text-anchor="middle" font-size="24">Ajustes</text>
 <rect x="1730" y="42" width="112" height="68" rx="20" fill="#ffffff" fill-opacity=".14"/>
 <text x="1786" y="84" text-anchor="middle" font-size="24">Samsung</text>
-<rect x="64" y="164" width="430" height="290" rx="24" fill="#6b7eb4" stroke="#b5c8ff" stroke-width="8"/>
+<rect x="64" y="164" width="430" height="290" rx="24" fill="#6b7eb4" stroke="#ebf5ff" stroke-width="5"/>
 <rect x="194" y="236" width="170" height="112" rx="12" fill="none" stroke="#fff" stroke-width="7" opacity=".8"/>
 <path d="M 259 350 v 28 h 40 v -28" fill="none" stroke="#fff" stroke-width="7" opacity=".8"/>
 <text x="64" y="504" font-size="32">Consola</text>

@@ -18,6 +18,7 @@ public sealed class CleanHome : NUIApplication
  const string Self="com.samsung.tv.bixby-promotion";
  readonly List<View> views=new List<View>();
  readonly List<List<Card>> rows=new List<List<Card>>();
+ const int FocusOutset=9,FocusKeyline=3;
  List<Entry> apps=new List<Entry>();
  List<Source> sources=new List<Source>();
  Config config;
@@ -63,7 +64,7 @@ public sealed class CleanHome : NUIApplication
  static double MonotonicMs()=>Stopwatch.GetTimestamp()*1000d/Stopwatch.Frequency;
  void InitializeFeedback(){try{soundResult=feedback_initialize();if(soundResult==0){bool supported;soundReady=feedback_is_supported_pattern(1,65,out supported)==0&&supported;}}catch{soundReady=false;}}
  void PlayFeedback(int pattern){if(!soundReady)return;double start=MonotonicMs();try{soundResult=feedback_play_type(1,pattern);}catch{soundReady=false;}soundCallMs=MonotonicMs()-start;}
- void PressApp(bool pressed){if(!IsAppCard())return;float scale=pressed?1.04f:1.12f;rows[row][col].View.Scale=new Vector3(scale,scale,1);}
+ void PressApp(bool pressed){if(IsAppCard())rows[row][col].View.Opacity=pressed?.82f:1f;}
  const string VolumeGuideKey="memory/volume-app/key_guide_status";
  int volumeGuideAttempted;string volumeGuideStatus="not-checked";int volumeGuideReadResult,volumeGuideWriteResult=int.MinValue,volumeGuideWorkerThreadId,volumeGuideCompletionThreadId;double volumeGuideCallMs;bool volumeGuideWriteAttempted;
  sealed class VolumeGuideResult {public string Status;public int ReadResult,WriteResult=int.MinValue,ThreadId;public bool WriteAttempted;public double CallMs;}
@@ -92,7 +93,7 @@ public sealed class CleanHome : NUIApplication
  string refreshError="";
  TextLabel message;
  readonly Color ink=new Color(.12f,.14f,.2f,1), background=new Color(.025f,.025f,.03f,1);
- sealed class Card { public View View; public string Action; public bool Selected; }
+ sealed class Card { public View View; public string Action; public View Outline; public SelectionFeedback Feedback; public bool Selected; }
  public sealed class Entry { public string Id{get;set;} public string Name{get;set;} public string Icon{get;set;} }
  public sealed class Config { public List<Entry> Apps{get;set;} public List<string> BaselineIds{get;set;} }
  public sealed class Source { public int sourceType{get;set;} public string editName{get;set;} public string detectedName{get;set;} public bool connectionState{get;set;} }
@@ -118,6 +119,7 @@ public sealed class CleanHome : NUIApplication
   Window.Default.KeyEvent+=OnKey;
   try{var hints=new List<string>();uint count=Window.Default.GetSupportedAuxiliaryHintCount();for(uint i=0;i<Math.Min(count,256u);i++)hints.Add(Window.Default.GetSupportedAuxiliaryHint(i));windowHints=hints.ToArray();if(windowHints.Contains("wm.policy.win.effect.disable")){uint hint=Window.Default.AddAuxiliaryHint("wm.policy.win.effect.disable","1");windowEffect=hint==0?"disable-request-failed":"disable-requested:"+hint+":"+Window.Default.GetAuxiliaryHintValue(hint);}}catch(Exception e){windowEffect=e.Message;}
   Window.Default.TransitionEffect+=(sender,e)=>{if(e.State==Window.EffectState.Start)effectStarts++;if(e.State==Window.EffectState.End)effectEnds++;};
+  SelectionReview.Budget=File.Exists(Root+"selection-review.enabled")?8:0;
   RefreshSources(); Build(); InitializeFeedback(); if(!catalogCacheUsed)RefreshApps();
   sourceEventCallback=(code,data)=>System.Threading.Interlocked.Exchange(ref sourcesDirty,1);
   try{sourceapi_register_source_api_cb(sourceEventCallback,new IntPtr(0x514e));sourceWatchRegistered=true;}catch{}
@@ -125,8 +127,8 @@ public sealed class CleanHome : NUIApplication
  }
  protected override void OnResume(){base.OnResume();RememberVolumeGuideOnce();sourceEventsTimer?.Start();if(config!=null){if(!menuOpen&&movingId==null)ScheduleResumeRefresh();}}
  protected override void OnAppControlReceived(AppControlReceivedEventArgs e){base.OnAppControlReceived(e);if(config!=null){string action;if(e.ReceivedAppControl.ExtraData.TryGet("clean_action",out action)&&action=="search"){Launch("com.samsung.tv.store","search");return;}if(!menuOpen&&movingId==null)ScheduleResumeRefresh();}}
- protected override void OnPause(){resumeRefreshTimer?.Stop();sourceEventsTimer?.Stop();StopHold();ignoreEnterUntilUp=false;base.OnPause();}
- protected override void OnTerminate(){if(soundReady)feedback_deinitialize();resumeRefreshTimer?.Stop();resumeRefreshTimer?.Dispose();sourceEventsTimer?.Stop();sourceEventsTimer?.Dispose();if(sourceWatchRegistered)sourceapi_unregister_source_api_cb(new IntPtr(0x514e));StopHold();base.OnTerminate();}
+ protected override void OnPause(){foreach(var cards in rows)foreach(var card in cards)card.Feedback.Complete();resumeRefreshTimer?.Stop();sourceEventsTimer?.Stop();StopHold();ignoreEnterUntilUp=false;base.OnPause();}
+ protected override void OnTerminate(){StopFocusAnimations();if(soundReady)feedback_deinitialize();resumeRefreshTimer?.Stop();resumeRefreshTimer?.Dispose();sourceEventsTimer?.Stop();sourceEventsTimer?.Dispose();if(sourceWatchRegistered)sourceapi_unregister_source_api_cb(new IntPtr(0x514e));StopHold();base.OnTerminate();}
  void ScheduleResumeRefresh()
  {
   resumeRequests++;
@@ -212,39 +214,77 @@ public sealed class CleanHome : NUIApplication
  void Title(string text,int x,int y,int w,float size){Add(Label(text,x,y,w,48,size,ink));}
  void Button(List<Card> target,string title,string subtitle,string action,int x,int y,int w,int h,string icon=null)
  {
-  var v=new View{Position2D=new Position2D(x,y),Size2D=new Size2D(w,h),PivotPoint=new Position(.5f,.5f,.5f),PositionUsesPivotPoint=false,BackgroundColor=new Color(1,1,1,.85f),CornerRadius=new Vector4(22,22,22,22),BorderlineWidth=4,BorderlineColor=new Color(0,0,0,0)};
+  var v=new View{Position2D=new Position2D(x,y),Size2D=new Size2D(w,h),BackgroundColor=new Color(1,1,1,.85f),CornerRadius=new Vector4(22,22,22,22)};
   v.Name=title;v.AccessibilityName=title;
   if(!string.IsNullOrEmpty(icon))v.Add(new ImageView{ResourceUrl=Root+icon,Position2D=new Position2D((w-34)/2,(h-34)/2),Size2D=new Size2D(34,34)});
   else {var label=Label(title,12,0,w-24,h,25,ink);label.HorizontalAlignment=HorizontalAlignment.Center;v.Add(label);}
-  Add(v);target.Add(new Card{View=v,Action=action});
+  Add(v);AddCard(target,v,action);
  }
  void AppCard(List<Card> target,Entry app,int x,int y,int w,int h)
  {
-  var v=new View{Position2D=new Position2D(x+(w-h)/2,y),Size2D=new Size2D(h,h),PivotPoint=new Position(.5f,.5f,.5f),PositionUsesPivotPoint=false,BackgroundColor=Color.Transparent,CornerRadius=new Vector4(18,18,18,18),BorderlineWidth=4,BorderlineColor=new Color(0,0,0,0)};
+  var v=new View{Position2D=new Position2D(x+(w-h)/2,y),Size2D=new Size2D(h,h),CornerRadius=new Vector4(18,18,18,18)};
   v.Name=DisplayName(app);v.AccessibilityName=DisplayName(app);
   string icon=app.Id=="OGLLvqej7u.CrunchyrollWebApp"?Root+"app-crunchyroll-vector.svg":app.Id=="nbCEREFaoy.mercadoplay"?Root+"app-mercado-play-centered.png":app.Icon;
   if(!File.Exists(icon??""))icon=app.Icon;
-  if(!string.IsNullOrEmpty(icon)&&File.Exists(icon))v.Add(new ImageView{ResourceUrl=icon,Position2D=new Position2D(0,0),Size2D=new Size2D(h,h),CornerRadius=new Vector4(16,16,16,16),FittingMode=FittingModeType.ShrinkToFit});
+  if(!string.IsNullOrEmpty(icon))v.Add(new ImageView{ResourceUrl=icon,Position2D=new Position2D(0,0),Size2D=new Size2D(h,h),CornerRadius=new Vector4(16,16,16,16),FittingMode=FittingModeType.ShrinkToFit});
   else {var text=Label(DisplayName(app),8,0,h-16,h,25,ink);text.HorizontalAlignment=HorizontalAlignment.Center;v.Add(text);}
   Add(v);var name=Label(DisplayName(app),x,y+h+12,w,42,23,Color.White);name.HorizontalAlignment=HorizontalAlignment.Center;Add(name);
-  target.Add(new Card{View=v,Action="app:"+app.Id});
+  AddCard(target,v,"app:"+app.Id);
+ }
+ static (string Png,string Fallback)? ArtworkForName(string name)
+ {
+  const StringComparison comparison=StringComparison.OrdinalIgnoreCase;
+  if(name.Contains("Nintendo",comparison)||name.Contains("Switch 2",comparison))return ("input-switch-2-v2.png","input-switch-hires.svg");
+  if(name.Contains("PlayStation",comparison)||name.Contains("PS5",comparison)||name.Contains("PS 5",comparison))return ("input-ps5.png","input-hdmi-fit.svg");
+  if(name.Contains("PC",comparison))return ("input-pc-v2.png","input-pc-fit.svg");
+  if(name.Contains("Google",comparison)||name.Contains("Chromecast",comparison))return ("input-google-tv.png","input-google-fit.svg");
+  return null;
  }
  void SourceCard(List<Card> target,Source source,int x,int y,int w,int h)
  {
-  string name=source.sourceType==0?"TV":Uri.UnescapeDataString(!string.IsNullOrWhiteSpace(source.editName)?source.editName:source.detectedName??"");
-  string port=source.sourceType==0?"Antena / cable":"HDMI "+(source.sourceType-12);
+  bool isTv=source.sourceType==0;
+  string editedName=Uri.UnescapeDataString(source.editName??"");
+  string detectedName=Uri.UnescapeDataString(source.detectedName??"");
+  string name=isTv?"TV":string.IsNullOrWhiteSpace(editedName)?detectedName:editedName;
+  string port=isTv?"Antena / cable":"HDMI "+(source.sourceType-12);
   if(string.IsNullOrWhiteSpace(name))name=port;
-  string illustration=source.sourceType==0?"input-tv-fit.svg":name.Contains("Nintendo",StringComparison.OrdinalIgnoreCase)?"input-switch-hires.svg":name.Contains("PC",StringComparison.OrdinalIgnoreCase)?"input-pc-fit.svg":name.Contains("Google",StringComparison.OrdinalIgnoreCase)?"input-google-fit.svg":"input-hdmi-fit.svg";
-  var v=new View{Position2D=new Position2D(x,y),Size2D=new Size2D(w,h),PivotPoint=new Position(.5f,.5f,.5f),PositionUsesPivotPoint=false,CornerRadius=new Vector4(24,24,24,24),BorderlineWidth=5,BorderlineColor=new Color(0,0,0,0)};
-  v.Add(new ImageView{ResourceUrl=Root+illustration,Size2D=new Size2D(w,h),CornerRadius=new Vector4(24,24,24,24),FittingMode=FittingModeType.Fill});
+  var artwork=isTv?(Png:"input-tv-v2.png",Fallback:"input-tv-fit.svg"):
+   ArtworkForName(name)??ArtworkForName(detectedName)??(Png:"input-hdmi.png",Fallback:"input-hdmi-fit.svg");
+  string image=Root+artwork.Png;
+  if(!File.Exists(image))image=Root+artwork.Fallback;
+  var v=new View{Position2D=new Position2D(x,y),Size2D=new Size2D(w,h),CornerRadius=new Vector4(24,24,24,24),BackgroundColor=new Color(.035f,.04f,.06f,1)};
+  v.Add(new ImageView{ResourceUrl=image,DesiredWidth=image.EndsWith("-v2.png")?(int)Math.Ceiling(w*2.07f):860,DesiredHeight=image.EndsWith("-v2.png")?(int)Math.Ceiling(h*2.07f):580,Size2D=new Size2D(w,h),CornerRadius=new Vector4(24,24,24,24),FittingMode=FittingModeType.ScaleToFill,SamplingMode=SamplingModeType.BoxThenLinear});
+  v.Name=name;v.AccessibilityName=name;
   Add(v);Add(Label(name,x,y+h+14,w,46,30,Color.White));Add(Label(port+(source.connectionState?"":" · Sin conexión"),x,y+h+60,w,34,22,new Color(.9f,.91f,.94f,1)));
-  target.Add(new Card{View=v,Action="source:"+source.sourceType});
+  AddCard(target,v,"source:"+source.sourceType);
  }
- void Build()
+ static View FocusStroke(int width,Color color)
  {
-  sceneBuilds++;
+  using var transparent=new ColorVisual{Color=Color.Transparent,RenderIfTransparent=true};
+  return new View{Background=transparent.OutputVisualMap,BorderlineWidth=width,BorderlineOffset=-1,BorderlineColor=color,Sensitive=false};
+ }
+ void AddCard(List<Card> target,View view,string action)
+ {
+  view.PivotPoint=new Position(.5f,.5f,.5f);view.PositionUsesPivotPoint=false;
+  var size=view.Size2D;float radius=view.CornerRadius.X+FocusOutset;
+  var outer=FocusStroke(FocusKeyline,new Color(.04f,.07f,.14f,1));
+  outer.Position2D=new Position2D(-FocusOutset,-FocusOutset);
+  outer.Size2D=new Size2D(size.Width+2*FocusOutset,size.Height+2*FocusOutset);
+  outer.CornerRadius=new Vector4(radius,radius,radius,radius);outer.Opacity=0;
+  var inner=FocusStroke(5,new Color(.92f,.96f,1,1));
+  inner.Position2D=new Position2D(FocusKeyline,FocusKeyline);
+  int outset=FocusOutset-FocusKeyline;float innerRadius=radius-FocusKeyline;
+  inner.Size2D=new Size2D(size.Width+2*outset,size.Height+2*outset);
+  inner.CornerRadius=new Vector4(innerRadius,innerRadius,innerRadius,innerRadius);
+  outer.Add(inner);view.Add(outer);
+  target.Add(new Card{View=view,Action=action,Outline=outer,Feedback=new SelectionFeedback(view)});
+ }
+ void StopFocusAnimations(){foreach(var cards in rows)foreach(var card in cards)card.Feedback.Dispose();}
+ void Build(bool animateFocus=false)
+ {
+  StopFocusAnimations();sceneBuilds++;
   foreach(var v in views){Window.Default.Remove(v);v.Dispose();} views.Clear();rows.Clear();
-  Add(new ImageView{DesiredWidth=1920,DesiredHeight=1080,ResourceUrl=File.Exists(Root+"background.jpg")?Root+"background.jpg":Root+"background-default.svg",Size2D=new Size2D(1920,1080),FittingMode=FittingModeType.ScaleToFill});
+  Add(new ImageView{DesiredWidth=1920,DesiredHeight=1080,ResourceUrl=File.Exists(Root+"background.jpg")?Root+"background.jpg":File.Exists(Root+"background-shiba.jpg")?Root+"background-shiba.jpg":Root+"background-default.svg",Size2D=new Size2D(1920,1080),FittingMode=FittingModeType.ScaleToFill});
   Add(new View{Size2D=new Size2D(1920,1080),BackgroundColor=new Color(0,0,0,.28f)});
   var nav=new List<Card>();rows.Add(nav);
   Button(nav,"Buscar apps",null,"search:",1596,42,72,68,"nav-search.svg");
@@ -269,15 +309,18 @@ public sealed class CleanHome : NUIApplication
    if(cards.Count>0)rows.Add(cards);
   }
   message=Label(refreshError,64,1040,1792,30,18,new Color(.43f,.46f,.52f,1));Add(message);
-  row=Math.Clamp(row,0,rows.Count-1);col=Math.Clamp(col,0,rows[row].Count-1);Focus();
+  Focus(animateFocus);
  }
- void Focus(){
-  if(!libraryView&&row==1&&rows.Count>1&&col<rows[1].Count&&rows[1][col].Action.StartsWith("source:"))sourceCursor=sources.FindIndex(x=>"source:"+x.sourceType==rows[1][col].Action);
+ void Focus(bool animate=true)
+ {
+  row=Math.Clamp(row,0,rows.Count-1);col=Math.Clamp(col,0,rows[row].Count-1);
+  var card=rows[row][col];
+  if(card.Action.StartsWith("source:"))sourceCursor=sources.FindIndex(x=>"source:"+x.sourceType==card.Action);
   for(int r=0;r<rows.Count;r++)for(int c=0;c<rows[r].Count;c++){
-   var card=rows[r][c];bool selected=r==row&&c==col;
-   if(card.Selected==selected&&!selected)continue;card.Selected=selected;
-   card.View.BorderlineColor=selected?new Color(.2f,.31f,.65f,1):new Color(0,0,0,0);
-   float scale=selected?(card.Action.StartsWith("source:")?1.035f:1.12f):1f;card.View.Scale=new Vector3(scale,scale,1);
+   var item=rows[r][c];bool selected=r==row&&c==col;
+   if(item.Selected==selected)continue;
+   item.Selected=selected;item.Outline.Opacity=selected?1f:0f;
+   item.Feedback.SetScale(selected?(item.Action.StartsWith("source:")?1.035f:1.12f):1f,animate);
   }
  }
  bool IsHidden(string id)=>DefaultHidden.Contains(id)||preferences.Hidden.Contains(id);
@@ -290,13 +333,13 @@ public sealed class CleanHome : NUIApplication
   if(File.Exists(PrefFile))File.Copy(PrefFile,PrefFile+".before-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"));
   File.WriteAllText(PrefFile+".new",JsonSerializer.Serialize(preferences));File.Move(PrefFile+".new",PrefFile,true);
  }
- void StopHold(){holdTimer?.Stop();holdTimer?.Dispose();holdTimer=null;okHeld=false;}
+ void StopHold(){if(okHeld)PressApp(false);holdTimer?.Stop();holdTimer?.Dispose();holdTimer=null;okHeld=false;}
  void OnKey(object sender,Window.KeyEventArgs e)
  {
   if(e.Key==null)return;string key=e.Key.KeyPressedName;
   bool enter=key=="Return"||key=="KP_Enter";
   if(enter&&ignoreEnterUntilUp){if(e.Key.State==Key.StateType.Up)ignoreEnterUntilUp=false;return;}
-  if(e.Key.State==Key.StateType.Up){if(enter&&okHeld){keyUpMs=MonotonicMs();PressApp(false);bool launch=!longHandled;string action="app:"+selectedAppId;StopHold();if(launch){try{Activate(action);}catch(Exception ex){message.Text=ex.Message;WriteState("error");}}}return;}
+  if(e.Key.State==Key.StateType.Up){if(enter&&okHeld){keyUpMs=MonotonicMs();bool launch=!longHandled;string action="app:"+selectedAppId;StopHold();if(launch){try{Activate(action);}catch(Exception ex){message.Text=ex.Message;WriteState("error");}}}return;}
   if(e.Key.State!=Key.StateType.Down)return;
   if(key=="Left"||key=="Right"||key=="Up"||key=="Down")PlayFeedback(65);
   try {
@@ -309,7 +352,7 @@ public sealed class CleanHome : NUIApplication
    if(enter){PlayFeedback(69);Activate(rows[row][col].Action);return;}
    StopHold();
    if(!libraryView&&row==1&&sources.Count>0&&(key=="Right"||key=="Left")){
-    int oldOffset=sourceOffset;int direction=key=="Right"?1:-1;sourceCursor=Navigation.CircularStep(sources.Count,sourceCursor,direction);sourceOffset=Navigation.ShiftWindow(sources.Count,sourceOffset,sourceCursor,4,direction);col=(sourceCursor-sourceOffset+sources.Count)%sources.Count;if(oldOffset==sourceOffset)Focus();else Build();return;
+    int oldOffset=sourceOffset;int direction=key=="Right"?1:-1;sourceCursor=Navigation.CircularStep(sources.Count,sourceCursor,direction);sourceOffset=Navigation.ShiftWindow(sources.Count,sourceOffset,sourceCursor,4,direction);col=(sourceCursor-sourceOffset+sources.Count)%sources.Count;if(oldOffset==sourceOffset)Focus();else Build(true);return;
    }
    if((key=="Right"||key=="Left")&&IsAppCard()){
     int current=apps.FindIndex(a=>"app:"+a.Id==rows[row][col].Action);
@@ -329,7 +372,7 @@ public sealed class CleanHome : NUIApplication
  void FocusApp(int absolute)
  {
   if(apps.Count==0)return;int size=10;int oldPage=appPage;appPage=absolute/size;int local=absolute%size;
-  row=!libraryView&&sources.Count>0?2:1;col=local;if(oldPage==appPage&&movingId==null)Focus();else Build();
+  row=!libraryView&&sources.Count>0?2:1;col=local;if(oldPage==appPage&&movingId==null)Focus();else Build(movingId==null);
  }
  void AddOverlay(View view){overlay.Add(view);Window.Default.Add(view);}
  void CloseMenu()
@@ -438,6 +481,6 @@ public sealed class CleanHome : NUIApplication
   }catch(Exception ex){if(message!=null)message.Text=ex.Message;WriteState("launch-failed:"+id);}
   finally{launchInProgress=false;}
  }
- void WriteState(string activity){try{File.WriteAllText("/tmp/quiet-home-state.json",JsonSerializer.Serialize(new{activity,design="quiet-home-v27-public",volumeGuideWriteAttempted,volumeGuideStatus,volumeGuideReadResult,volumeGuideWriteResult,volumeGuideCallMs,volumeGuideWorkerThreadId,volumeGuideCompletionThreadId,launchBoostStatus,launchBoostMs,launchWorkerThreadId,launchCompletionThreadId,soundReady,soundResult,soundCallMs,keyUpMs,launchSendStartMs,launchSendEndMs,catalogCacheUsed,catalogWorkerMs,catalogUiMs,sourceReadMs,nativeAppCount,uiThreadId,metadataThreadId,sceneBuilds,resumeRequests,windowHints,windowEffect,effectStarts,effectEnds,libraryView,row,col,appPage,sourceOffset,sourceCursor,sourceWatchRegistered,menuOpen,movingId,apps=apps.Count,app_ids=apps.Select(a=>a.Id).ToArray(),sources=sources.Select(s=>s.sourceType).ToArray(),refreshError}));}catch{}}
+ void WriteState(string activity){try{File.WriteAllText("/tmp/quiet-home-state.json",JsonSerializer.Serialize(new{activity,design="quiet-home-focus-v2",volumeGuideWriteAttempted,volumeGuideStatus,volumeGuideReadResult,volumeGuideWriteResult,volumeGuideCallMs,volumeGuideWorkerThreadId,volumeGuideCompletionThreadId,launchBoostStatus,launchBoostMs,launchWorkerThreadId,launchCompletionThreadId,soundReady,soundResult,soundCallMs,keyUpMs,launchSendStartMs,launchSendEndMs,catalogCacheUsed,catalogWorkerMs,catalogUiMs,sourceReadMs,nativeAppCount,uiThreadId,metadataThreadId,sceneBuilds,resumeRequests,windowHints,windowEffect,effectStarts,effectEnds,libraryView,row,col,appPage,sourceOffset,sourceCursor,sourceWatchRegistered,menuOpen,movingId,apps=apps.Count,app_ids=apps.Select(a=>a.Id).ToArray(),sources=sources.Select(s=>s.sourceType).ToArray(),refreshError}));}catch{}}
  public static void Main(string[] args){using(var app=new CleanHome())app.Run(args);}
 }
